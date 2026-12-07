@@ -21,11 +21,11 @@ effort budget. Those 9 changes remove 15 of the graph's 175,843 attacks.
 
 ## Set up
 
-Python 3.10+.
+Python 3.10+. On Linux and macOS, the second line is `source .venv/bin/activate`.
 
 ```
 python -m venv .venv
-.venv/Scripts/activate          # Linux and macOS: source .venv/bin/activate
+.venv\Scripts\activate
 pip install -r requirements.txt
 python fixfirst.py plan tenant-001
 ```
@@ -35,20 +35,30 @@ included; to rebuild it from `data/`, delete it and run `python build_graph.py`.
 
 ## Use it from an AI agent
 
-`server.py` is an MCP server over stdio, so any MCP client can use it:
+The agent reaches Relate through two MCP servers, so any MCP client can use it:
+
+- `fix-this-first` is ours (`server.py`): four tools that run the path search, the plan and the what-if test.
+- `relate` is Relate's own server, read-only: the agent writes its own Cypher for any other question. It's
+  optional and needs the [Relate CLI](https://relatedb.ai/docs/get-started/install/).
 
 ```json
-{"mcpServers": {"fix-this-first": {
-  "command": "/path/to/hackaton-neo4j-relate/.venv/Scripts/python",
-  "args": ["/path/to/hackaton-neo4j-relate/server.py"]}}}
+{"mcpServers": {
+  "fix-this-first": {
+    "command": "/path/to/hackaton-neo4j-relate/.venv/Scripts/python",
+    "args": ["/path/to/hackaton-neo4j-relate/server.py"]},
+  "relate": {
+    "command": "relate",
+    "args": ["serve", "--mcp", "stdio", "--read-only",
+             "--database", "/path/to/hackaton-neo4j-relate/graph.rl"]}}}
 ```
 
-On Linux and macOS the command is `.venv/bin/python`. Give the agent [AGENTS.md](AGENTS.md) as its
+On Linux and macOS the first command is `.venv/bin/python`. Your client starts both servers itself. Give the agent [AGENTS.md](AGENTS.md) as its
 instructions and ask:
 
 > tenant-001 is compromised. What should I fix first?
 
-Then push back: *"I can't touch nsenter-pod this week. What stays open?"*
+Then push back: *"I can't touch nsenter-pod this week. What stays open?"* Or explore:
+*"Which tenant-001 pods run on the same node as the Argo CD application controller?"*
 
 | Tool | What it does |
 |---|---|
@@ -56,6 +66,15 @@ Then push back: *"I can't touch nsenter-pod this week. What stays open?"*
 | `easiest_paths` | attack paths ranked by effort |
 | `plan_fixes` | ordered Kubernetes changes, with side effects |
 | `simulate_fixes` | applies fixes to a copy of the graph and counts again |
+| `get_schema`, `read_cypher` | Relate's own: look at the graph and query it |
+
+## Look inside the graph
+
+With the Relate CLI, no agent needed:
+
+```
+relate --database graph.rl --read-only "MATCH ()-[r:ATTACKS]->() RETURN r.kind AS attack, r.w AS effort, count(*) AS n ORDER BY n DESC"
+```
 
 ## How the plan is made
 
@@ -67,7 +86,7 @@ add-ons need; those paths are broken on the workload side.
 ## Built with
 
 - **Relate 1.5.0**, embedded through its Python package: a persistent single-file store, read-only opens,
-  writable what-if copies, and Cypher 25 (quantified path patterns, `ACYCLIC`, `allReduce`).
+  writable what-if copies, its read-only MCP server, and Cypher 25 (quantified path patterns, `ACYCLIC`, `allReduce`).
 - **MCP Python SDK** for the agent's tools, and **KubeHound** for the sample graph.
 - **No API key is needed.** The planner and its proof run without a model. For the conversation, use the
   model of your own MCP client.
