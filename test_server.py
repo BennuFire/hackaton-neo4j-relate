@@ -21,8 +21,14 @@ async def main():
         assert (await call("easiest_paths", namespace="tenant-001"))["total"] == 46
         plan = await call("plan_fixes", namespace="tenant-001")
         ids = [x["fix_id"] for x in plan["steps"]]
+        efforts = [x["easiest_path_effort"] for x in plan["steps"]]
+        assert efforts == sorted(efforts) and plan["cluster_admin_paths_before"] == 8, plan
         full = await call("simulate_fixes", namespace="tenant-001", fix_ids=ids)
         assert (full["paths_before"], full["paths_after"]) == (707, 0), full
+        for n, step in enumerate(plan["steps"], 1):      # the plan's counts match the what-if search
+            got = await call("simulate_fixes", namespace="tenant-001", fix_ids=ids[:n])
+            assert (got["paths_after"], got["cluster_admin_paths_after"]) == (
+                step["paths_left"], step["cluster_admin_paths_left"]), (n, got, step)
         skipped = next(x for x in plan["steps"] if "nsenter-pod" in x["change"])
         part = await call("simulate_fixes", namespace="tenant-001", fix_ids=[i for i in ids if i != skipped["fix_id"]])
         print("without the nsenter-pod fix:", part["paths_after"], "paths left")

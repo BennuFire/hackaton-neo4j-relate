@@ -57,8 +57,8 @@ def easiest_paths(namespace: str, budget: float = 3, limit: int = 10) -> dict:
 
 @tool
 def plan_fixes(namespace: str, budget: float = 4, max_fixes: int = 10) -> dict:
-    """An ordered list of Kubernetes changes that break the paths, easiest paths first, with the
-    side effect of each change. Never proposes removing roles the platform needs. Takes about 5 s."""
+    """An ordered list of Kubernetes changes that break the paths, easiest attacks first, with the
+    side effect of each change and how many paths to cluster-admin are left after it. Never proposes removing roles the platform needs. Takes about 5 s."""
     check(budget)
     db = fixfirst.connect()
     try:

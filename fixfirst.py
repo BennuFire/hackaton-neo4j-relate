@@ -1,4 +1,5 @@
-"""Fix this first: rank a tenant's attack paths by effort, plan real fixes, and prove them.
+"""Fix this first: rank a tenant's attack paths by effort, plan real fixes, easiest attacks first, and
+prove them.
 
     python fixfirst.py paths tenant-001 --budget 3
     python fixfirst.py plan  tenant-001 --budget 4     # plans, then verifies on a copy of the graph
@@ -73,6 +74,11 @@ def find_paths(db, namespace, budget):
     return sorted(paths, key=lambda p: (p["effort"], len(p["attacks"]), [n["name"] for n in p["nodes"]]))
 
 
+def to_admin(path):
+    """Does the path end at the cluster-admin role, i.e. full control of the cluster?"""
+    return path["nodes"][-1]["role"] == "cluster-admin"
+
+
 def describe(path):
     out = path["nodes"][0]["name"]
     for a, n in zip(path["attacks"], path["nodes"][1:]):
@@ -102,7 +108,7 @@ def fixes_for(path, owners, namespace):
             fixes[f"no-token:{src['id']}"] = pod
         elif kind == "TOKEN_STEAL":
             for c in owners[src["id"]]:
-                if c["namespace"] == namespace:      # other tenants' pods aren't ours to change
+                if c["namespace"] == namespace:      # other tenants' pods aren't this tenant's to change
                     fixes[f"no-token:{c['id']}"] = f"{c['namespace']}/{c['pod']}"
         elif kind == "PERMISSION_DISCOVER" and not (dst["role"].startswith(PLATFORM)
                                                     or dst["roleBinding"].startswith(PLATFORM)):
@@ -111,8 +117,8 @@ def fixes_for(path, owners, namespace):
 
 
 def plan(db, namespace, budget, max_fixes=10):
-    """Easiest paths first: take the cheapest path left and pick, among the fixes that break a path
-    that cheap, the one that breaks the most paths overall. Repeat."""
+    """Easiest attacks first: take the easiest path left and pick, among the fixes that break a path
+    that easy, the one that breaks the most paths overall. Repeat."""
     paths = find_paths(db, namespace, budget)
     owners, names = token_owners(db), {}
     left = []
@@ -124,17 +130,25 @@ def plan(db, namespace, budget, max_fixes=10):
     left = [(p, f) for p, f in left if f]
     order, steps = list(FIXES), []
     while left and len(steps) < max_fixes:
-        cheapest = left[0][0]["effort"]
-        candidates = set().union(*(f for p, f in left if p["effort"] == cheapest))
+        easiest = left[0][0]["effort"]
+        candidates = set().union(*(f for p, f in left if p["effort"] == easiest))
         fix = min(candidates, key=lambda c: (-sum(c in f for _, f in left), order.index(c.split(":")[0]), c))
         blocked = [p for p, f in left if fix in f]
         left = [(p, f) for p, f in left if fix not in f]
+        remaining = [p for p, _ in left] + unfixable
         change, caution = FIXES[fix.split(":")[0]][:2]
         steps.append({"fix_id": fix, "change": change.format(t=names[fix]), "caution": caution,
                       "easiest_path_effort": blocked[0]["effort"], "easiest_path": describe(blocked[0]),
-                      "paths_blocked": len(blocked), "paths_left": len(left) + len(unfixable)})
-    return {"namespace": namespace, "budget": budget, "paths_before": len(paths), "steps": steps,
-            "paths_without_a_safe_fix": len(unfixable)}
+                      "paths_blocked": len(blocked), "paths_left": len(remaining),
+                      "cluster_admin_paths_left": sum(map(to_admin, remaining))})
+    result = {"namespace": namespace, "budget": budget, "paths_before": len(paths),
+              "cluster_admin_paths_before": sum(map(to_admin, paths)), "steps": steps,
+              "paths_without_a_safe_fix": len(unfixable)}
+    if any(s["fix_id"].startswith(("harden:", "unmount:")) for s in steps):
+        result["keep_it_fixed"] = (
+            f"Enforce the 'baseline' Pod Security standard on namespace {namespace}, so pods with host access "
+            "can't come back. It doesn't evict running pods, and it blocks any pod that needs host access.")
+    return result
 
 
 def simulate(namespace, fix_ids, budget, before=None):
@@ -161,7 +175,8 @@ def simulate(namespace, fix_ids, budget, before=None):
             after = find_paths(db, namespace, budget)
         finally:
             db.close()
-    return {"paths_before": before, "paths_after": len(after), "attacks_removed": removed,
+    return {"paths_before": before, "paths_after": len(after),
+            "cluster_admin_paths_after": sum(map(to_admin, after)), "attacks_removed": removed,
             "easiest_remaining": [{"effort": p["effort"], "path": describe(p)} for p in after[:3]]}
 
 
@@ -180,10 +195,13 @@ def main():
         return
     result = plan(db, args.namespace, args.budget)
     db.close()
-    print(f"{args.namespace}: {result['paths_before']} paths to a critical asset within effort {args.budget:g}\n")
+    print(f"{args.namespace}: {result['paths_before']} paths to a critical asset within effort {args.budget:g}, "
+          f"{result['cluster_admin_paths_before']} of them to cluster-admin\n")
     for i, s in enumerate(result["steps"], 1):
-        print(f"{i}. {s['change']}\n   blocks {s['paths_blocked']} paths (easiest: {s['easiest_path_effort']}), "
-              f"{s['paths_left']} left. {s['caution']}")
+        print(f"{i}. {s['change']}\n   easiest attack: effort {s['easiest_path_effort']:g}. Blocks {s['paths_blocked']} paths, "
+              f"{s['paths_left']} left ({s['cluster_admin_paths_left']} to cluster-admin). {s['caution']}")
+    if "keep_it_fixed" in result:
+        print(f"\nThen: {result['keep_it_fixed']}")
     check = simulate(args.namespace, [s["fix_id"] for s in result["steps"]], args.budget, result["paths_before"])
     print(f"\nVerified on a copy of the graph: {check['paths_before']} -> {check['paths_after']} paths")
 
