@@ -116,10 +116,10 @@ def fixes_for(path, owners, namespace):
     return fixes
 
 
-def plan(db, namespace, budget, max_fixes=10):
+def plan(db, namespace, budget, max_fixes=10, paths=None):
     """Easiest attacks first: take the easiest path left and pick, among the fixes that break a path
     that easy, the one that breaks the most paths overall. Repeat."""
-    paths = find_paths(db, namespace, budget)
+    paths = find_paths(db, namespace, budget) if paths is None else paths
     owners, names = token_owners(db), {}
     left = []
     for p in paths:

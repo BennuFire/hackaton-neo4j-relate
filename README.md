@@ -7,6 +7,8 @@ plan on a copy of the graph before recommending it. Then it shows which weakness
 For `tenant-001` in the sample cluster: **707 attack paths, 9 changes, 0 paths left** within the
 effort budget. Those 9 changes remove 15 of the graph's 175,843 attacks.
 
+![tenant-001's attack paths after three fixes, with the easiest path left in red](docs/page.png)
+
 ## How it uses Relate, and why
 
 - **The question is a path question.** Attackers chain small weaknesses, so the context an agent
@@ -18,6 +20,17 @@ effort budget. Those 9 changes remove 15 of the graph's 175,843 attacks.
 - **I use single-file mode because the graph is a read-only snapshot of a cluster.** You can clone the repo and
   query `graph.rl` with no server or loading step. It also makes what-if tests cheap: the agent copies the
   file, removes the attacks a fix would block, and searches again, so the original never changes.
+
+This one query finds the paths, and drops each one as soon as it gets too hard:
+
+```cypher
+MATCH (s:Container {namespace: $ns})
+MATCH p = ACYCLIC (s) (()-[r:ATTACKS]->(x WHERE x.critical IS NULL OR NOT x.critical)){0,14}
+                  ()-[l:ATTACKS]->(:PermissionSet {critical: true})
+WHERE allReduce(c = 0.0, e IN r | c + e.w, c <= $budget)
+  AND reduce(c = 0.0, e IN r | c + e.w) + l.w <= $budget
+RETURN p
+```
 
 ## Set up
 
@@ -32,6 +45,19 @@ python fixfirst.py plan tenant-001
 
 The last line runs the plan and its proof without an AI model. The Relate store, `graph.rl`, is
 included; to rebuild it from `data/`, delete it and run `python build_graph.py`.
+
+## See it in the browser
+
+```
+python web.py
+```
+
+This opens http://localhost:8000, live on `graph.rl`. Pick a tenant, tick the fixes and watch the paths disappear.
+**Test on a copy** makes Relate apply the ticked fixes to a copy of the graph and search again. **How bad?** shows
+which tenants can take the whole cluster.
+
+**[Try it online](https://bennufire.github.io/hackaton-neo4j-relate/)**: the same page with the saved results for
+`tenant-001`, nothing to install.
 
 ## Use it from an AI agent
 
@@ -102,7 +128,7 @@ add-ons need; those paths are broken on the workload side.
 
 The dataset (`data/`), the effort weights and the weighted path query come from my earlier project,
 [cypher25-kubehound-attack-paths](https://github.com/BennuFire/cypher25-kubehound-attack-paths). New here:
-the Relate store, the fix planner, the what-if simulation, the MCP server and the agent instructions.
+the Relate store, the fix planner, the what-if simulation, the web page, the MCP server and the agent instructions.
 
 ## AI tools
 

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fix this first</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --paper:#e9f3ec; --card:#fff; --ink:#12332a; --soft:#4c665b; --line:#cfe0d5; --attack:#c8321f; --safe:#0f7d4f; --warn:#e9a23b; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.4 "Segoe UI",system-ui,sans-serif; }
+[hidden] { display:none !important; }
+header { display:flex; flex-wrap:wrap; gap:10px 28px; align-items:center; padding:14px 24px; background:var(--card); border-bottom:1px solid var(--line); }
+h1 { font-size:24px; margin:0; } h2 { font-size:18px; margin:0 0 4px; }
+.sub, small { color:var(--soft); } small { font-size:13.5px; }
+button, select { font:inherit; color:inherit; background:var(--card); border:1px solid #9dbbaa; border-radius:6px; padding:6px 12px; }
+button { cursor:pointer; } button:disabled { opacity:.5; cursor:default; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline:3px solid #1f9d68; outline-offset:2px; }
+.tabs { display:flex; margin-left:auto; } .tabs button { border-radius:0; } .tabs button:first-child { border-radius:6px 0 0 6px; } .tabs button:last-child { border-radius:0 6px 6px 0; border-left:0; }
+header { background:#0f4a36; color:#fff; border:0; } header small { color:#c4e3d2; } header select, .tabs button { background:#1a5f47; color:#fff; border-color:#5f9c83; }
+.main { background:var(--safe); color:#fff; border-color:var(--safe); } .tabs [aria-pressed=true] { background:#fff; color:#0f4a36; border-color:#fff; }
+main { padding:16px 24px; }
+#easy { display:grid; grid-template-columns:minmax(0,1fr) 400px; gap:16px; height:calc(100vh - 100px); min-height:620px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+.left { display:flex; flex-direction:column; min-height:0; }
+#graph { flex:1; min-height:0; width:100%; }
+.right { display:flex; flex-direction:column; min-height:0; gap:10px; }
+#count { font-size:68px; line-height:1; font-weight:700; color:var(--attack); font-variant-numeric:tabular-nums; } #count.zero { color:var(--safe); }
+#fixes { list-style:none; margin:0; padding:0; overflow:auto; flex:1; min-height:0; }
+#fixes label { display:grid; grid-template-columns:22px 1fr auto; gap:8px; padding:5px 4px; border-top:1px solid var(--line); cursor:pointer; align-items:start; }
+#fixes label:hover { background:var(--paper); } #fixes input { width:18px; height:18px; margin:2px 0 0; accent-color:var(--safe); }
+#fixes div { min-width:0; } #fixes b, #fixes small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.3; } #fixes b { font-size:15px; } #fixes .n { font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; font-size:14px; } #fixes :checked ~ .n { color:var(--safe); font-weight:600; }
+.row { display:flex; gap:8px; flex-wrap:wrap; }
+#proof { min-height:22px; font-size:14.5px; } #proof.ok { color:var(--safe); font-weight:600; } #proof.bad { color:var(--attack); font-weight:600; }
+#easiest { border-top:1px solid var(--line); padding-top:10px; min-height:84px; } #easiest span { overflow-wrap:anywhere; }
+#easiest i { color:var(--attack); font-style:normal; }
+svg text { font:12px "Segoe UI",system-ui,sans-serif; fill:var(--ink); paint-order:stroke; stroke:#fff; stroke-width:3px; } svg text.col { font-weight:600; fill:var(--soft); }
+svg path { fill:none; stroke:#6f9583; stroke-opacity:.3; transition:stroke-opacity .5s; } svg path.off { stroke-opacity:0; }
+svg path.hot { stroke:var(--attack); stroke-opacity:.65; stroke-width:1.5; } svg path.top { stroke:var(--attack); stroke-opacity:1; stroke-width:3; }
+svg circle { fill:#2f8a63; transition:fill .5s; } svg .critical circle { fill:var(--warn); } svg .admin circle { fill:var(--attack); } svg .off circle { fill:#d6e2da; } svg .off text { fill:#8fa89a; }
+#bad { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:16px; }
+#bad ol { padding-left:22px; } #bad li { margin:14px 0; overflow-wrap:anywhere; } .big { font-size:44px; line-height:1.1; font-weight:700; color:var(--attack); }
+#tiles { display:grid; grid-template-columns:repeat(10,1fr); gap:6px; margin:14px 0; }
+#tiles button { padding:10px 0; text-align:center; font-variant-numeric:tabular-nums; border-color:transparent; background:#f7dfad; color:var(--ink); opacity:1; } #tiles .c { background:var(--attack); color:#fff; } #tiles .me { outline:3px solid var(--ink); outline-offset:1px; }
+.key::before { content:""; display:inline-block; width:12px; height:12px; border-radius:3px; background:#f7dfad; margin-right:6px; } .key.c::before { background:var(--attack); }
+@media (max-width:1000px) { #easy, #bad { grid-template-columns:minmax(0,1fr); height:auto; } #graph { height:520px; flex:none; } .tabs { margin-left:0; } }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Fix this first</h1></div>
+  <label>Compromised <select id="tenant"></select></label>
+  <label>Effort budget <select id="budget"><option>2<option>3<option selected>4</select></label>
+  <small id="mode"></small>
+  <div class="tabs"><button id="tabEasy" aria-pressed="true">How easy?</button><button id="tabBad" aria-pressed="false">How bad?</button></div>
+</header>
+<main>
+<section id="easy">
+  <div class="card left">
+    <svg id="graph" role="img" aria-label="Attack paths from the tenant's pods to critical permissions"></svg>
+    <div id="easiest" aria-live="polite"></div>
+  </div>
+  <div class="card right">
+    <div><div id="count">…</div><span id="countText" class="sub">Searching the graph</span></div>
+    <div class="row"><button id="play" class="main">Apply the plan</button><button id="reset">Reset</button><button id="prove">Test on a copy</button></div>
+    <div id="proof" aria-live="polite"></div>
+    <ol id="fixes"></ol>
+  </div>
+</section>
+<section id="bad" hidden>
+  <div class="card" id="worst"></div>
+  <div class="card"><div class="big" id="others"></div><div id="othersText"></div><div id="tiles"></div>
+    <span class="key c">Can take the whole cluster</span> &nbsp; <span class="key">Can take a node</span></div>
+</section>
+</main>
+<script>
+const SAVED = null;   // filled in by web.py --export
+const $ = id => document.getElementById(id);
+const COLUMNS = ["Pods", "Host volumes", "Nodes", "Tokens", "Accounts", "Roles", "Critical permissions"];
+const WORDS = {IDENTITY_ASSUME:"use the account of", PERMISSION_DISCOVER:"get the permissions", ROLE_BIND:"bind itself to",
+  TOKEN_STEAL:"steal the token of", VOLUME_DISCOVER:"find the volume", VOLUME_ACCESS:"read the volume",
+  EXPLOIT_HOST_TRAVERSE:"browse the host to", EXPLOIT_HOST_WRITE:"write to the host", EXPLOIT_HOST_READ:"read the host",
+  TOKEN_LIST:"list the token of", TOKEN_BRUTEFORCE:"guess the token of", POD_EXEC:"run commands in", POD_PATCH:"change",
+  POD_ATTACH:"attach to", CONTAINER_ATTACH:"attach to", SHARE_PS_NAMESPACE:"see the processes of", ENDPOINT_EXPLOIT:"exploit"};
+const TITLES = {harden:"Remove host access from this pod", unmount:"Remove this pod's host volumes", unbind:"Delete this role binding, or narrow its role", "no-token":"Stop mounting this pod's token"};
+let D, damage, on = new Set(), hover = null, timer = null, loading = 0;
+
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const svg = (tag, attrs, parent) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.append(e); return e; };
+const short = s => s.split("::")[0].replace("kubehound.test.local-", "");
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+async function api(url, body) {
+  const r = await fetch(url, body && {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  const d = await r.json(); if (!r.ok) throw Error(d.error); return d;
+}
+
+function column(n, sources, ends) {
+  if (sources.has(n.i)) return 0;
+  if (ends.has(n.i)) return 6;
+  return {Volume: n.type === "HostPath" ? 1 : 3, Node:2, Identity:4}[n.label] ?? 5;
+}
+
+function draw() {
+  const g = $("graph"); g.replaceChildren();
+  const W = g.clientWidth, H = g.clientHeight, near = D.nodes.map(() => []), cols = COLUMNS.map(() => []);
+  if (!W) return update();      // the other tab is open; tab() draws later
+  const sources = new Set(D.paths.map(p => D.edges[p.e[0]][0])), ends = new Set(D.paths.map(p => D.edges[p.e.at(-1)][1]));
+  for (const [a, b] of D.edges) { near[a].push(b); near[b].push(a); }
+  for (const n of D.nodes) { n.col = column(n, sources, ends); cols[n.col].push(n); }
+  const place = c => c.forEach((n, i) => n.y = 44 + (i + .5) * (H - 60) / c.length);
+  cols.forEach(place);
+  for (let k = 0; k < 8; k++) for (const c of cols) {     // put each node near its neighbours, for fewer crossings
+    for (const n of c) n.m = near[n.i].reduce((s, j) => s + D.nodes[j].y, 0) / (near[n.i].length || 1);
+    c.sort((a, b) => a.m - b.m); place(c);
+  }
+  const used = COLUMNS.map((_, i) => i).filter(i => cols[i].length), x = {};
+  used.forEach((c, i) => { x[c] = 14 + (i && 36) + i * (W - 170) / Math.max(1, used.length - 1);
+    svg("text", {x:x[c] - 6, y:16, class:"col"}, g).textContent = COLUMNS[c]; });
+  D.lines = D.edges.map(([a, b]) => { const s = D.nodes[a], t = D.nodes[b], x1 = x[s.col], x2 = x[t.col], m = (x1 + x2) / 2 + (x1 === x2 ? 40 : 0);
+    return svg("path", {d:`M${x1},${s.y}C${m},${s.y} ${m},${t.y} ${x2},${t.y}`}, g); });
+  for (const n of D.nodes) {
+    const admin = n.role === "cluster-admin", few = cols[n.col].length <= 14;
+    n.kind = ends.has(n.i) ? admin ? "admin" : "critical" : "";
+    n.g = svg("g", {}, g);
+    svg("circle", {cx:x[n.col], cy:n.y, r:admin ? 7 : few ? 6 : 3.2}, n.g);
+    svg("title", {}, n.g).textContent = `${n.label}: ${n.name}${n.namespace ? ` (${n.namespace})` : ""}`;
+    if (few || admin && n === cols[n.col].find(m => m.role === n.role)) svg("text", {x:x[n.col] + 11, y:n.y + 4}, n.g).textContent = short(n.name).replace(`-${D.namespace}`, "").slice(0, 26);
+  }
+  update();
+}
+
+function update() {
+  const open = D.paths.filter(p => !p.f.some(f => on.has(f))), live = new Set(open.flatMap(p => p.e));
+  const hot = new Set(hover == null ? [] : D.paths.filter(p => p.f.includes(hover)).flatMap(p => p.e)), top = open[0];
+  const nodes = new Set([...live].flatMap(e => D.edges[e].slice(0, 2)));
+  D.lines?.forEach((l, e) => l.setAttribute("class", top?.e.includes(e) ? "top" : !live.has(e) ? "off" : hot.has(e) ? "hot" : ""));
+  for (const n of D.nodes) n.g?.setAttribute("class", nodes.has(n.i) ? n.kind : "off");
+  $("count").textContent = open.length; $("count").className = open.length ? "" : "zero";
+  const admin = open.filter(p => p.admin).length;
+  $("countText").textContent = `attack path${open.length === 1 ? "" : "s"} within effort ${D.budget}, ${admin} to cluster-admin`;
+  D.steps.forEach((s, i) => {      // open: paths it would block now; applied: paths that would reopen without it
+    const n = D.paths.filter(p => p.f.includes(i) && !p.f.some(f => f !== i && on.has(f))).length;
+    s.box.checked = on.has(i); s.n.textContent = `blocks ${n}`;
+  });
+  const box = $("easiest"); box.replaceChildren(el("h2", top ? `Easiest path left: effort ${top.w}` : "No path left within this effort budget"));
+  if (top) {
+    const line = el("span"), [first] = D.edges[top.e[0]]; line.append(el("b", D.nodes[first].name));
+    for (const e of top.e) { const [, b, kind, t] = D.edges[e];
+      line.append(" → ", el("i", `${kind.startsWith("CE_") ? "escape to the node" : WORDS[kind] ?? kind} `), el("b", short(D.nodes[b].name)), el("small", ` ${t}`)); }
+    box.append(line);
+  } else box.append(el("span", "Harder paths can remain, so this doesn't mean the cluster is safe.", "sub"));
+  $("play").disabled = on.size === D.steps.length; $("prove").disabled = false;
+}
+
+function change(fn) { fn(); $("proof").textContent = $("proof").className = ""; update(); }
+function stop() { clearInterval(timer); timer = null; }
+
+function show() {
+  stop(); on = new Set(); hover = null; $("proof").textContent = $("proof").className = "";
+  $("fixes").replaceChildren(...D.steps.map((s, i) => {
+    const li = el("li"), label = el("label"), text = el("div"), kind = s.id.split(":")[0];
+    s.box = el("input"); s.box.type = "checkbox"; s.n = el("span", "", "n"); label.title = `${s.change}
+${s.caution}`;
+    text.append(el("b", s.target.split(" (role")[0].replace(D.namespace + "/", "")), el("small", TITLES[kind]), el("small", s.caution));
+    s.box.onchange = () => { stop(); change(() => on.has(i) ? on.delete(i) : on.add(i)); };
+    label.onmouseenter = () => { hover = i; update(); }; label.onmouseleave = () => { hover = null; update(); };
+    label.append(s.box, text, s.n); li.append(label); return li;
+  }));
+  draw(); showDamage();
+}
+
+function showDamage() {
+  const me = damage.find(t => t.name === D.namespace), worst = damage.filter(t => t.cluster.length);
+  const others = worst.filter(t => t !== me).length, list = el("ol"), add = (title, text) => { const li = el("li"); li.append(el("h2", title), el("span", text)); list.append(li); };
+  if (me.cluster.length) add(`The whole cluster: ${plural(me.cluster.length, "account")}`, `${me.cluster.map(c => c[0]).join(" and ")} can make ${me.cluster.length > 1 ? "themselves" : "itself"} cluster-admin. Fix: delete or narrow ${me.cluster.map(c => c[1]).join(" and ")}.`);
+  if (me.node.length) add(`A node: ${plural(me.node.length, "pod")}`, `${me.node.join(", ")} can escape to the node and reach every token on it. Fix: remove their host access.`);
+  $("worst").replaceChildren(el("h2", `What would do the most damage in ${D.namespace}?`), el("span", "Ranked by what the attacker controls at the end, whatever the effort.", "sub"), list);
+  $("others").textContent = others; $("othersText").textContent = `${me.cluster.length ? "other tenants have the same worst weakness" : "other tenants can take the whole cluster"} (${worst.length} of ${damage.length} in total)`;
+  $("tiles").replaceChildren(...damage.map(t => {
+    const b = el("button", t.name.replace("tenant-", ""), (t.cluster.length ? "c" : "") + (t === me ? " me" : ""));
+    b.title = t.name; b.setAttribute("aria-label", `${t.name}: ${t.cluster.length ? "can take the whole cluster" : "can take a node"}`); b.disabled = !!SAVED;
+    b.onclick = () => { $("tenant").value = t.name; load(); }; return b;
+  }));
+}
+
+async function load() {
+  const turn = ++loading; stop();
+  $("worst").replaceChildren(el("h2", `Searching ${$("tenant").value}…`));
+  $("count").textContent = "…"; $("count").className = ""; $("countText").textContent = "Searching the graph"; $("easy").inert = true;
+  try {
+    const d = SAVED ? SAVED.tenant : await api(`/api/tenant?namespace=${encodeURIComponent($("tenant").value)}&budget=${$("budget").value}`);
+    if (turn !== loading) return;
+    D = d; show();
+  } catch (e) { if (turn === loading) $("countText").textContent = `Search failed: ${e.message}`; }
+  if (turn === loading) $("easy").inert = false;
+}
+
+function tab(bad) { $("easy").hidden = bad; $("bad").hidden = !bad; $("tabBad").setAttribute("aria-pressed", bad); $("tabEasy").setAttribute("aria-pressed", !bad); if (!bad && D) draw(); }
+$("tabEasy").onclick = () => tab(false); $("tabBad").onclick = () => tab(true);
+$("tenant").onchange = $("budget").onchange = load;
+$("reset").onclick = () => { stop(); change(() => on.clear()); };
+$("play").onclick = () => {
+  stop();
+  const next = () => { const i = D.steps.findIndex((_, i) => !on.has(i)); if (i < 0) return stop(); change(() => on.add(i)); };
+  next(); timer = setInterval(next, 900);
+};
+$("prove").onclick = async () => {
+  stop(); const picked = [...on], d = D, shown = +$("count").textContent, out = $("proof");
+  out.className = ""; out.textContent = "Removing the attacks from a copy and searching again…"; $("easy").inert = true;
+  try {
+    const r = await api("/api/simulate", {namespace:d.namespace, budget:d.budget, before:d.paths.length, fixes:picked.map(i => d.steps[i].id)});
+    if (d !== D) return;
+    const ok = r.paths_after === shown;
+    out.className = ok ? "ok" : "bad";
+    out.textContent = `${ok ? "Confirmed by Relate" : "Relate found a different number"}: ${r.paths_before} → ${r.paths_after} paths, by removing ${plural(r.attacks_removed, "attack step")}`;
+  } catch (e) { out.className = "bad"; out.textContent = `Test failed: ${e.message}`; }
+  finally { if (d === D) $("easy").inert = false; }
+};
+let wait; addEventListener("resize", () => { clearTimeout(wait); wait = setTimeout(() => D && draw(), 150); });
+
+(async () => {
+  try {
+    damage = SAVED ? SAVED.damage : await api("/api/damage");
+    $("tenant").replaceChildren(...(SAVED ? [SAVED.tenant.namespace] : damage.map(t => t.name)).map(n => el("option", n)));
+    $("mode").textContent = SAVED ? "Saved results from Relate. Clone the repo to run it live." : "Live on graph.rl with Relate";
+    if (SAVED) { $("tenant").disabled = $("budget").disabled = true; $("prove").hidden = true; }
+    await load();
+  } catch (e) { $("countText").textContent = `Couldn't read the graph: ${e.message}`; }
+})();
+</script>
+</body>
+</html>
