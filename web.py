@@ -140,7 +140,7 @@ def main():
         return print(f"wrote {args.export}")
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     url = f"http://localhost:{args.port}"
-    print(f"{url}  (Ctrl+C to stop)")
+    print(f"Fix this first is running at {url}  (Ctrl+C to stop)", flush=True)
     webbrowser.open(url)
     try:
         server.serve_forever()
