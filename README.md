@@ -69,10 +69,11 @@ python web.py
 
 It prints its address, http://localhost:8000, and opens it in your browser when it can. The page is live on `graph.rl`. Pick a tenant, tick the fixes and watch the paths disappear.
 **Test on a copy** makes Relate apply the ticked fixes to a copy of the graph and search again. **How bad?** shows
-which tenants can take the whole cluster.
+which tenants can take the whole cluster, and **Why Relate?** shows the query and how the project uses Relate.
 
 **[Try it online](https://bennufire.github.io/hackaton-neo4j-relate/)**: the same page with the saved results for
-`tenant-001`, nothing to install.
+`tenant-001`, nothing to install. It has no **Test on a copy** button, because GitHub Pages can't run Relate:
+run `python web.py` for that.
 
 ## Use it from an AI agent
 

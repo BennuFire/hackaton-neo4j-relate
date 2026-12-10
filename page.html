@@ -16,7 +16,7 @@ h1 { font-size:24px; margin:0; } h2 { font-size:18px; margin:0 0 4px; }
 button, select { font:inherit; color:inherit; background:var(--card); border:1px solid #9dbbaa; border-radius:6px; padding:6px 12px; }
 button { cursor:pointer; } button:disabled { opacity:.5; cursor:default; }
 button:focus-visible, select:focus-visible, input:focus-visible { outline:3px solid #1f9d68; outline-offset:2px; }
-.tabs { display:flex; margin-left:auto; } .tabs button { border-radius:0; } .tabs button:first-child { border-radius:6px 0 0 6px; } .tabs button:last-child { border-radius:0 6px 6px 0; border-left:0; }
+.tabs { display:flex; margin-left:auto; } .tabs button { border-radius:0; } .tabs button + button { border-left:0; } .tabs button:first-child { border-radius:6px 0 0 6px; } .tabs button:last-child { border-radius:0 6px 6px 0; }
 header { background:#0f4a36; color:#fff; border:0; } header small { color:#c4e3d2; } header select, .tabs button { background:#1a5f47; color:#fff; border-color:#5f9c83; }
 .main { background:var(--safe); color:#fff; border-color:var(--safe); } .tabs [aria-pressed=true] { background:#fff; color:#0f4a36; border-color:#fff; }
 main { padding:16px 24px; }
@@ -43,7 +43,14 @@ svg circle { fill:#2f8a63; transition:fill .5s; } svg .critical circle { fill:va
 #tiles { display:grid; grid-template-columns:repeat(10,1fr); gap:6px; margin:14px 0; }
 #tiles button { padding:10px 0; text-align:center; font-variant-numeric:tabular-nums; border-color:transparent; background:#f7dfad; color:var(--ink); opacity:1; } #tiles .c { background:var(--attack); color:#fff; } #tiles .me { outline:3px solid var(--ink); outline-offset:1px; }
 .key::before { content:""; display:inline-block; width:12px; height:12px; border-radius:3px; background:#f7dfad; margin-right:6px; } .key.c::before { background:var(--attack); }
-@media (max-width:1000px) { #easy, #bad { grid-template-columns:minmax(0,1fr); height:auto; } #graph { height:520px; flex:none; } .tabs { margin-left:0; } }
+#why { display:grid; gap:16px; }
+.hero { text-align:center; padding:40px 24px 36px; } .hero h2 { font-size:46px; margin:0 0 12px; } .hero p { font-size:22px; margin:6px auto; max-width:900px; color:var(--soft); } .hero p b { color:var(--ink); }
+.uses { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:16px; }
+pre { margin:10px 0 6px; padding:14px 16px; background:#0f4a36; color:#e6f4ec; border-radius:8px; font:15px/1.5 Consolas,"Cascadia Mono",monospace; overflow:auto; }
+pre mark { background:#f2c14e; color:#12332a; border-radius:3px; padding:0 2px; }
+.uses ul { list-style:none; margin:0; padding:0; } .uses li { padding:9px 0; border-top:1px solid var(--line); } .uses li:first-child { border-top:0; padding-top:0; }
+.uses li b { display:block; color:var(--safe); font-size:17px; }
+@media (max-width:1000px) { #easy, #bad, .uses { grid-template-columns:minmax(0,1fr); height:auto; } #graph { height:520px; flex:none; } .tabs { margin-left:0; } }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 </style>
 </head>
@@ -53,7 +60,7 @@ svg circle { fill:#2f8a63; transition:fill .5s; } svg .critical circle { fill:va
   <label>Compromised <select id="tenant"></select></label>
   <label>Effort budget <select id="budget"><option>2<option>3<option selected>4</select></label>
   <small id="mode"></small>
-  <div class="tabs"><button id="tabEasy" aria-pressed="true">How easy?</button><button id="tabBad" aria-pressed="false">How bad?</button></div>
+  <div class="tabs"><button id="tabEasy" aria-pressed="true">How easy?</button><button id="tabBad" aria-pressed="false">How bad?</button><button id="tabWhy" aria-pressed="false">Why Relate?</button></div>
 </header>
 <main>
 <section id="easy">
@@ -72,6 +79,34 @@ svg circle { fill:#2f8a63; transition:fill .5s; } svg .critical circle { fill:va
   <div class="card" id="worst"></div>
   <div class="card"><div class="big" id="others"></div><div id="othersText"></div><div id="tiles"></div>
     <span class="key c">Can take the whole cluster</span> &nbsp; <span class="key">Can take a node</span></div>
+</section>
+<section id="why" hidden>
+  <div class="card hero">
+    <h2>Fix this first</h2>
+    <p>Attackers chain small weaknesses until they reach what matters.</p>
+    <p>Security tools list hundreds of them, but not <b>which one to fix first</b>.</p>
+  </div>
+  <div class="uses">
+    <div class="card">
+      <h2>One Cypher 25 query finds every path</h2>
+      <span class="sub">It drops a path as soon as its effort passes the budget, so it follows 15 attack steps in about 5 seconds. Without that, it times out at 6.</span>
+<pre>MATCH (s:Container {namespace: $ns})
+MATCH p = <mark>ACYCLIC</mark> (s) (()-[r:ATTACKS]-&gt;(x WHERE x.critical IS NULL OR NOT x.critical)){0,14}
+                  ()-[l:ATTACKS]-&gt;(:PermissionSet {critical: true})
+WHERE <mark>allReduce</mark>(c = 0.0, e IN r | c + e.w, c &lt;= $budget)
+  AND reduce(c = 0.0, e IN r | c + e.w) + l.w &lt;= $budget
+RETURN p</pre>
+    </div>
+    <div class="card">
+      <h2>How it uses Relate</h2>
+      <ul>
+        <li><b>Single-file mode, embedded</b>The whole attack graph is one file: 7,212 nodes and 175,843 attacks. No database server to run.</li>
+        <li><b>Read-only, plus what-if copies</b>The original never changes. To test fixes, Relate copies the file, deletes the blocked attacks and searches again.</li>
+        <li><b>Two MCP servers for an AI agent</b>Mine, with Relate embedded, plans and tests the fixes. Relate's own, read-only, lets the agent write its own Cypher.</li>
+        <li><b>One file for everything</b>This page, the agent and the command line all read the same graph.rl.</li>
+      </ul>
+    </div>
+  </div>
 </section>
 </main>
 <script>
@@ -196,8 +231,11 @@ async function load() {
   if (turn === loading) $("easy").inert = false;
 }
 
-function tab(bad) { $("easy").hidden = bad; $("bad").hidden = !bad; $("tabBad").setAttribute("aria-pressed", bad); $("tabEasy").setAttribute("aria-pressed", !bad); if (!bad && D) draw(); }
-$("tabEasy").onclick = () => tab(false); $("tabBad").onclick = () => tab(true);
+function tab(name) {
+  for (const [id, button] of [["easy", "tabEasy"], ["bad", "tabBad"], ["why", "tabWhy"]]) { $(id).hidden = id !== name; $(button).setAttribute("aria-pressed", id === name); }
+  if (name === "easy" && D) draw();
+}
+$("tabEasy").onclick = () => tab("easy"); $("tabBad").onclick = () => tab("bad"); $("tabWhy").onclick = () => tab("why");
 $("tenant").onchange = $("budget").onchange = load;
 $("reset").onclick = () => { stop(); change(() => on.clear()); };
 $("play").onclick = () => {
